@@ -353,7 +353,7 @@ variable "fargate_profile_defaults" {
 }
 
 variable "enable_legacy_per_az_kube_system_fargate_profiles" {
-  description = "Keep legacy per-AZ `kube-system-<az>` Fargate profiles alongside the multi-AZ `kube-system` profile for zero-downtime brownfield migration. Set to `false` on new clusters or after all `kube-system` pods have been restarted onto the `kube-system` profile."
+  description = "Keep legacy per-AZ `kube-system-<az>` Fargate profiles alongside the multi-AZ `kube-system` profile for zero-downtime brownfield migration (requires 1 extra profile of headroom against the default 10-profile EKS quota, which is adjustable). Set to `false` on new clusters or after all `kube-system` pods have been restarted onto the `kube-system` profile."
   type        = bool
   default     = true
 }

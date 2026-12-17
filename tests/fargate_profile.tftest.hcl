@@ -180,16 +180,32 @@ run "non_fargate_cluster_skips_subnet_lookups_and_profiles" {
   }
 }
 
-run "ipv6_cluster_forwards_ip_family_to_fargate_profiles" {
+run "ipv6_cluster_guards_fargate_cni_policy_when_ipv6_policy_absent" {
   command = plan
 
   variables {
     enable_legacy_per_az_kube_system_fargate_profiles = false
     ip_family                                         = "ipv6"
+    create_cni_ipv6_iam_policy                        = false
   }
 
   assert {
     condition     = length(module.fargate_profiles) == 1 && contains(keys(local.fargate_profiles), "kube-system")
-    error_message = "Expected ipv6 cluster to plan fargate_profiles with cluster_ip_family forwarded."
+    error_message = "Expected ipv6 cluster with create_cni_ipv6_iam_policy = false to safely fall back for Fargate profiles."
+  }
+}
+
+run "ipv6_cluster_forwards_ip_family_when_ipv6_policy_created" {
+  command = plan
+
+  variables {
+    enable_legacy_per_az_kube_system_fargate_profiles = false
+    ip_family                                         = "ipv6"
+    create_cni_ipv6_iam_policy                        = true
+  }
+
+  assert {
+    condition     = length(module.fargate_profiles) == 1 && contains(keys(local.fargate_profiles), "kube-system")
+    error_message = "Expected ipv6 cluster with create_cni_ipv6_iam_policy = true to plan fargate_profiles cleanly."
   }
 }

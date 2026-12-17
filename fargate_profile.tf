@@ -78,11 +78,13 @@ module "fargate_profiles" {
 
   count = var.fargate_cluster ? 1 : 0
 
-  region                           = var.region
-  partition                        = data.aws_partition.current.partition
-  account_id                       = data.aws_caller_identity.current.account_id
-  cluster_name                     = split("/", data.aws_arn.cluster.resource)[1]
-  cluster_ip_family                = var.ip_family
+  region       = var.region
+  partition    = data.aws_partition.current.partition
+  account_id   = data.aws_caller_identity.current.account_id
+  cluster_name = split("/", data.aws_arn.cluster.resource)[1]
+  # Only pass ipv6 when this module creates the account-local AmazonEKS_CNI_IPv6_Policy;
+  # upstream attaches it whenever cluster_ip_family == "ipv6" and iam_role_attach_cni_policy == true.
+  cluster_ip_family                = var.ip_family == "ipv6" && var.create_cni_ipv6_iam_policy ? "ipv6" : "ipv4"
   fargate_profiles                 = local.fargate_profiles
   fargate_profile_defaults         = var.fargate_profile_defaults
   create_aws_observability_ns      = var.create_aws_observability_ns
@@ -117,5 +119,7 @@ resource "kubernetes_manifest" "fargate_node_security_group_policy" {
     }
   }
 
-  depends_on = [module.eks]
+  # Wait for cluster API and access entries (via module.eks.cluster_arn) without
+  # blocking behind coredns/ebs-csi addon readiness so pods get the SG at admission.
+  depends_on = [data.aws_arn.cluster]
 }
