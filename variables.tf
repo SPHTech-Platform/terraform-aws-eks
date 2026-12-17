@@ -352,6 +352,12 @@ variable "fargate_profile_defaults" {
   default     = {}
 }
 
+variable "enable_legacy_per_az_kube_system_fargate_profiles" {
+  description = "Keep legacy per-AZ `kube-system-<az>` Fargate profiles alongside the multi-AZ `kube-system` profile for zero-downtime brownfield migration (requires 1 extra profile of headroom against the default 10-profile EKS quota, which is adjustable). Set to `false` on new clusters or after all `kube-system` pods have been restarted onto the `kube-system` profile."
+  type        = bool
+  default     = true
+}
+
 variable "fargate_security_group_policy_excluded_apps" {
   description = "List of 'app' label values to exclude from the Fargate SecurityGroupPolicy to prevent Pod ENI injection on node-level agents."
   type        = list(string)

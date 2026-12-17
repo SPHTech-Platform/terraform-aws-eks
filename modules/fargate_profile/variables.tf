@@ -59,7 +59,7 @@ variable "tags" {
 ## Fargate Logging #
 ####################
 variable "addon_config" {
-  description = "Fargate fluentbit configuration"
+  description = "Fargate fluentbit configuration. Note: the default fargate_logging IAM policy is scoped strictly to `/aws/eks/<cluster_name>/fargate-fluentbit-logs`; if you override `output_conf` to write to another log group, attach a scoped policy via `iam_role_additional_policies` (and optionally set `create_fargate_logging_policy = false`)."
   type        = any
   default     = {}
 }

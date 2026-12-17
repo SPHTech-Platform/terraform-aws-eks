@@ -15,7 +15,7 @@ data "aws_ami" "eks_default_bottlerocket" {
 }
 
 data "aws_subnet" "subnets" {
-  for_each = toset(var.subnet_ids)
+  for_each = var.fargate_cluster && var.enable_legacy_per_az_kube_system_fargate_profiles ? toset(var.subnet_ids) : toset([])
 
   id = each.key
 }

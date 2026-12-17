@@ -1,5 +1,9 @@
 locals {
-  cwlog_group = "/aws/eks/${var.cluster_name}/fargate-fluentbit-logs"
+  region          = coalesce(var.region, data.aws_region.current.region)
+  partition       = var.partition != "" ? var.partition : data.aws_partition.current[0].partition
+  account_id      = var.account_id != "" ? var.account_id : data.aws_caller_identity.current[0].account_id
+  cwlog_group     = "/aws/eks/${var.cluster_name}/fargate-fluentbit-logs"
+  cwlog_group_arn = "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:${local.cwlog_group}"
 
   # https://docs.fluentbit.io/manual/v/1.5/pipeline/outputs/cloudwatch
   default_config = {
@@ -8,7 +12,7 @@ locals {
     [OUTPUT]
         Name cloudwatch_logs
         Match   kube.*
-        region ${data.aws_region.current.region}
+        region ${local.region}
         log_group_name ${local.cwlog_group}
         log_stream_prefix fluentbit-
         auto_create_group false
@@ -51,6 +55,7 @@ resource "aws_cloudwatch_log_group" "fargate" {
 
   count = var.create_fargate_log_group ? 1 : 0
 
+  region            = var.region
   name              = local.cwlog_group
   retention_in_days = var.fargate_log_group_retention_days
 }
@@ -78,7 +83,7 @@ resource "kubernetes_config_map_v1" "aws_logging" {
 
   metadata {
     name      = "aws-logging"
-    namespace = "aws-observability"
+    namespace = var.create_aws_observability_ns ? kubernetes_namespace_v1.aws_observability[0].metadata[0].name : "aws-observability"
   }
 
   data = {
@@ -97,21 +102,20 @@ resource "aws_iam_policy" "fargate_logging" {
   policy      = data.aws_iam_policy_document.fargate_logging.json
 }
 
-#tfsec:ignore:aws-iam-no-policy-wildcards
+#tfsec:ignore:aws-iam-no-policy-wildcards Scoped to cluster Fargate log group; Fluent Bit generates log stream names dynamically
 data "aws_iam_policy_document" "fargate_logging" {
-  #checkov:skip=CKV_AWS_111:Restricted to Cloudwatch Actions only
-  #checkov:skip=CKV_AWS_356: Only logs actions
   statement {
-    sid       = ""
-    effect    = "Allow"
-    resources = ["*"]
+    sid    = "AllowFargateFluentBitLogDelivery"
+    effect = "Allow"
+    resources = [
+      local.cwlog_group_arn,
+      "${local.cwlog_group_arn}:log-stream:*",
+    ]
 
     actions = [
       "logs:CreateLogStream",
-      "logs:CreateLogGroup",
       "logs:DescribeLogStreams",
       "logs:PutLogEvents",
-      "logs:PutRetentionPolicy", # for overriding alr created log groups
     ]
   }
 }
