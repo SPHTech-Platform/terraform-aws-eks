@@ -79,6 +79,46 @@ run "fargate_logger_iam_and_namespace_plan" {
     condition     = data.aws_iam_policy_document.fargate_logging.statement[0].sid == "AllowFargateFluentBitLogDelivery"
     error_message = "Expected readable Sid AllowFargateFluentBitLogDelivery."
   }
+
+  assert {
+    condition = toset(data.aws_iam_policy_document.fargate_logging.statement[0].actions) == toset([
+      "logs:CreateLogStream",
+      "logs:DescribeLogStreams",
+      "logs:PutLogEvents",
+    ])
+    error_message = "Expected exact least-privilege CloudWatch log delivery actions."
+  }
+
+  assert {
+    condition = toset(data.aws_iam_policy_document.fargate_logging.statement[0].resources) == toset([
+      local.cwlog_group_arn,
+      "${local.cwlog_group_arn}:log-stream:*",
+    ])
+    error_message = "Expected resources scoped strictly to cluster log group and its log-stream:*."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_group.fargate[0].region == "ap-southeast-1"
+    error_message = "Expected aws_cloudwatch_log_group.fargate to use var.region."
+  }
+}
+
+run "fargate_logger_existing_observability_namespace" {
+  command = plan
+
+  variables {
+    create_aws_observability_ns = false
+  }
+
+  assert {
+    condition     = length(kubernetes_namespace_v1.aws_observability) == 0
+    error_message = "Expected aws-observability namespace not to be created when create_aws_observability_ns = false."
+  }
+
+  assert {
+    condition     = kubernetes_config_map_v1.aws_logging[0].metadata[0].namespace == "aws-observability"
+    error_message = "Expected aws-logging ConfigMap to target pre-existing aws-observability namespace."
+  }
 }
 
 run "fargate_logger_standalone_fallback_data_sources" {

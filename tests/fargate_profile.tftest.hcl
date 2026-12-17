@@ -102,8 +102,23 @@ run "brownfield_default_creates_multi_az_and_legacy_profiles" {
   }
 
   assert {
+    condition     = local.fargate_profiles["kube-system"].selectors == [{ namespace = "kube-system" }]
+    error_message = "Expected kube-system profile selector to match kube-system namespace."
+  }
+
+  assert {
     condition     = contains(keys(local.fargate_profiles), "kube-system-1a")
     error_message = "Expected legacy per-AZ kube-system-1a profile when brownfield toggle is true."
+  }
+
+  assert {
+    condition     = index(sort(keys(local.fargate_profiles)), "kube-system") < index(sort(keys(local.fargate_profiles)), "kube-system-1a")
+    error_message = "Expected kube-system to sort alphabetically ahead of legacy kube-system-1a."
+  }
+
+  assert {
+    condition     = length(kubernetes_manifest.fargate_node_security_group_policy["kube-system"].manifest.spec.podSelector.matchExpressions) == 3
+    error_message = "Expected default kube-system SecurityGroupPolicy to populate 3 matchExpressions exclusions."
   }
 
   assert {
@@ -162,5 +177,19 @@ run "non_fargate_cluster_skips_subnet_lookups_and_profiles" {
   assert {
     condition     = length(data.aws_subnet.subnets) == 0 && length(module.fargate_profiles) == 0
     error_message = "Expected non-fargate clusters to skip subnet lookups and fargate_profiles module."
+  }
+}
+
+run "ipv6_cluster_forwards_ip_family_to_fargate_profiles" {
+  command = plan
+
+  variables {
+    enable_legacy_per_az_kube_system_fargate_profiles = false
+    ip_family                                         = "ipv6"
+  }
+
+  assert {
+    condition     = length(module.fargate_profiles) == 1 && contains(keys(local.fargate_profiles), "kube-system")
+    error_message = "Expected ipv6 cluster to plan fargate_profiles with cluster_ip_family forwarded."
   }
 }

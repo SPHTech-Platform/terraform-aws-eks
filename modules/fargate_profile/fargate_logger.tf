@@ -55,6 +55,7 @@ resource "aws_cloudwatch_log_group" "fargate" {
 
   count = var.create_fargate_log_group ? 1 : 0
 
+  region            = var.region
   name              = local.cwlog_group
   retention_in_days = var.fargate_log_group_retention_days
 }
@@ -108,7 +109,7 @@ data "aws_iam_policy_document" "fargate_logging" {
     effect = "Allow"
     resources = [
       local.cwlog_group_arn,
-      "${local.cwlog_group_arn}:*",
+      "${local.cwlog_group_arn}:log-stream:*",
     ]
 
     actions = [
